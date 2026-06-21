@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LogSentry Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans antialiased selection:bg-zinc-800 selection:text-zinc-200">
+
+    <header class="border-b border-zinc-900 bg-zinc-950/50 backdrop-blur sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
+        <div>
+            <h1 class="text-xl font-bold tracking-tight text-zinc-100 flex items-center gap-2">
+                <i class="fa-solid fa-shield-halved text-zinc-400"></i> LogSentry Dashboard
+            </h1>
+            <p class="text-xs text-zinc-500 font-mono tracking-wider mt-0.5">SSH BRUTE FORCE & THREAT INTEL MONITOR</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <div id="status-badge" class="px-2.5 py-1 text-xs font-mono font-medium rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center gap-1.5 animate-pulse">
+                <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> Connecting...
+            </div>
+            <button onclick="fetchDashboardData()" class="p-2 text-zinc-400 hover:text-zinc-200 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg transition-all duration-150 active:scale-95">
+                <i class="fa-solid fa-rotate"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 py-8 space-y-8">
+
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="bg-zinc-900/40 border border-zinc-900 rounded-xl p-5 flex items-start justify-between">
+                <div class="space-y-2">
+                    <p class="text-xs font-medium text-zinc-500 uppercase tracking-wider">Total Incidents Logged</p>
+                    <p id="metric-total" class="text-3xl font-bold font-mono tracking-tight text-zinc-100">—</p>
+                    <p class="text-[11px] text-zinc-600 font-mono">Rows in security_incidents</p>
+                </div>
+                <div class="p-3 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-400">
+                    <i class="fa-solid fa-list-ul text-lg"></i>
+                </div>
+            </div>
+
+            <div class="bg-zinc-900/40 border border-zinc-900 rounded-xl p-5 flex items-start justify-between">
+                <div class="space-y-2">
+                    <p class="text-xs font-medium text-zinc-500 uppercase tracking-wider">Unique Malicious IPs</p>
+                    <p id="metric-unique" class="text-3xl font-bold font-mono tracking-tight text-zinc-100">—</p>
+                    <p class="text-[11px] text-zinc-600 font-mono">Distinct rows in threat_intel</p>
+                </div>
+                <div class="p-3 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-400">
+                    <i class="fa-solid fa-earth-americas text-lg"></i>
+                </div>
+            </div>
+
+            <div class="bg-zinc-950 border border-red-950/30 rounded-xl p-5 flex items-start justify-between shadow-[inset_0_1px_20px_rgba(239,68,68,0.02)]">
+                <div class="space-y-2">
+                    <p class="text-xs font-medium text-red-500/80 uppercase tracking-wider">Critical Compromises</p>
+                    <p id="metric-critical" class="text-3xl font-bold font-mono tracking-tight text-red-500">—</p>
+                    <p class="text-[11px] text-zinc-600 font-mono">IPs where is_compromised = true</p>
+                </div>
+                <div class="p-3 bg-red-950/20 border border-red-900/30 rounded-lg text-red-500/70">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-zinc-900/20 border border-zinc-900 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-6 py-5 border-b border-zinc-900 flex items-center justify-between bg-zinc-900/10">
+                <div>
+                    <h2 class="text-base font-semibold text-zinc-200">Active Threat Intelligence Profiles</h2>
+                    <p class="text-xs text-zinc-500 mt-0.5">Aggregated attacker profiles ranked by failed login attempts</p>
+                </div>
+                <span id="record-count-badge" class="px-2 py-0.5 text-[11px] font-mono font-medium rounded-full bg-zinc-900 border border-zinc-800 text-zinc-500">0 records</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-zinc-900 text-zinc-500 font-mono text-[11px] tracking-wider uppercase bg-zinc-950/30">
+                            <th class="py-3.5 px-6 font-medium">IP Address</th>
+                            <th class="py-3.5 px-6 font-medium">Failed Attempts</th>
+                            <th class="py-3.5 px-6 font-medium">Usernames Tried</th>
+                            <th class="py-3.5 px-6 font-medium">Last Seen</th>
+                            <th class="py-3.5 px-6 font-medium text-right">Threat Level</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-zinc-900/60 font-mono text-xs text-zinc-300">
+                        <tr>
+                            <td colspan="5" class="py-12 text-center text-zinc-500 italic">
+                                <i class="fa-solid fa-spinner animate-spin mr-2"></i> Fetching threat metrics from Supabase backend...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer class="max-w-7xl mx-auto px-6 pt-4 pb-12 text-center border-t border-zinc-900/40 text-[10px] font-mono text-zinc-600 tracking-wide">
+        LogSentry &bull; Data synchronized via Supabase Realtime REST API &bull; Refreshes on interaction
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // --------------------------------------------------------------------------- //
+        // 🔑 SUPABASE CONFIGURATION CREDENTIALS
+        // --------------------------------------------------------------------------- //
+        const SUPABASE_URL = "https://zifjdjnxqrxiludqdltn.supabase.co"; 
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InppZmpkam54cXJ4aWx1ZHFkbHRuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5NjgzNDEsImV4cCI6MjA5NzU0NDM0MX0.kkSJs77yJjnXLtz5VprGV1sZKEjKlNvUAsbMG4IHmK4"; 
+
+        // Initialize connection
+        const sbClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // --------------------------------------------------------------------------- //
+        // 📊 CORE ASYNC API DATA FETCH ENGINE
+        // --------------------------------------------------------------------------- //
+        async function fetchDashboardData() {
+            const statusBadge = document.getElementById('status-badge');
+
+            try {
+                // Set loading status indicator UI
+                statusBadge.className = "px-2.5 py-1 text-xs font-mono font-medium rounded-full bg-zinc-900 border border-zinc-800 text-amber-500 flex items-center gap-1.5 animate-pulse";
+                statusBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> Syncing...`;
+
+                // 1. Fetch total row count from 'security_incidents'
+                const { count: totalIncidents, error: err1 } = await sbClient
+                    .from('security_incidents')
+                    .select('*', { count: 'exact', head: true });
+                
+                if (err1) throw err1;
+
+                // 2. Fetch all detailed aggregated rows from 'threat_intel' table
+                const { data: threats, error: err2 } = await sbClient
+                    .from('threat_intel')
+                    .select('*')
+                    .order('total_failed_attempts', { ascending: false });
+
+                if (err2) throw err2;
+
+                // 3. Update top statistics metric card counters
+                document.getElementById('metric-total').innerText = totalIncidents || 0;
+                document.getElementById('metric-unique').innerText = threats ? threats.length : 0;
+                
+                // Count compromised records
+                const criticalCount = threats ? threats.filter(t => t.is_compromised).length : 0;
+                document.getElementById('metric-critical').innerText = criticalCount;
+
+                document.getElementById('record-count-badge').innerText = `${threats ? threats.length : 0} profiles`;
+
+                // 4. Render threat analytics grid profile table rows dynamically
+                const tbody = document.getElementById('table-body');
+                if (!threats || threats.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="5" class="py-12 text-center text-zinc-600 italic">
+                                <i class="fa-solid fa-circle-check text-zinc-500/50 mr-1.5"></i> No brute-force threat vectors logged yet. System secure.
+                            </td>
+                        </tr>`;
+                } else {
+                    tbody.innerHTML = threats.map(profile => {
+                        let badgeClass = "bg-zinc-900 text-zinc-400 border-zinc-800";
+                        let displayLevel = profile.threat_level ? profile.threat_level.toUpperCase() : 'MEDIUM';
+
+                        if (profile.is_compromised) {
+                            badgeClass = "bg-red-950/40 text-red-400 border-red-900/30 font-semibold shadow-sm";
+                            displayLevel = "CRITICAL 🚨";
+                        } else if (displayLevel === 'HIGH') {
+                            badgeClass = "bg-amber-950/40 text-amber-400 border-amber-900/30";
+                        }
+
+                        const dateStr = profile.last_seen ? new Date(profile.last_seen).toLocaleString() : 'N/A';
+                        const usernamesList = Array.isArray(profile.usernames_tried) ? profile.usernames_tried.join(', ') : 'root';
+
+                        return `
+                            <tr class="hover:bg-zinc-900/20 transition-colors">
+                                <td class="py-3.5 px-6 font-medium text-zinc-100">${profile.ip_address}</td>
+                                <td class="py-3.5 px-6 text-zinc-400 font-bold">${profile.total_failed_attempts}</td>
+                                <td class="py-3.5 px-6 text-zinc-500 max-w-xs truncate" title="${usernamesList}">${usernamesList}</td>
+                                <td class="py-3.5 px-6 text-zinc-500">${dateStr}</td>
+                                <td class="py-3.5 px-6 text-right">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded border text-[10px] uppercase font-mono tracking-wider ${badgeClass}">
+                                        ${displayLevel}
+                                    </span>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+
+                // Update state badge to green live status tracking connection indicator
+                statusBadge.className = "px-2.5 py-1 text-xs font-mono font-medium rounded-full bg-zinc-900 border border-zinc-800 text-emerald-400 flex items-center gap-1.5";
+                statusBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> System Online`;
+
+            } catch (error) {
+                console.error("Dashboard Sync Fail:", error);
+                statusBadge.className = "px-2.5 py-1 text-xs font-mono font-medium rounded-full bg-red-950/20 border border-red-900/30 text-red-400 flex items-center gap-1.5";
+                statusBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-red-500"></span> Connection Error`;
+                
+                document.getElementById('table-body').innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-12 text-center text-red-400/80">
+                            <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Network Error: Failed to fetch data from Supabase. Ensure your database tables exist and your URL is correct.
+                        </td>
+                    </tr>`;
+            }
+        }
+
+        // Trigger automatic load
+        window.addEventListener('DOMContentLoaded', fetchDashboardData);
+    </script>
+</body>
+</html>
